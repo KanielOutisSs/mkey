@@ -3,7 +3,7 @@
 MKey dùng Sparkle 2.9.6 giống MFinder: kiểm tra định kỳ, giao diện cập nhật trong
 ứng dụng, tải gói, xác thực chữ ký, cài đặt và mở lại. Mặc định tự kiểm tra mỗi
 24 giờ; tự tải/cài khi thoát là tuỳ chọn, mặc định tắt. Có nút kiểm tra thủ công
-trong menu, trang Giới thiệu và Hệ thống. Lựa chọn `autoCheckUpdate` cũ được chuyển
+trong menu và trang Hệ thống. Lựa chọn `autoCheckUpdate` cũ được chuyển
 sang Sparkle một lần, bao gồm trường hợp người dùng đã tắt kiểm tra tự động.
 
 ## Cấu hình

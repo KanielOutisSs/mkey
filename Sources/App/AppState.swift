@@ -13,7 +13,7 @@ import ServiceManagement
 import SwiftUI
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case typing, macro, convert, clipboard, system, about
+    case typing, macro, convert, clipboard, system
     var id: String { rawValue }
 
     var title: String {
@@ -23,7 +23,6 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .convert: return "Chuyển mã"
         case .clipboard: return "Clipboard"
         case .system: return "Hệ thống"
-        case .about: return "Giới thiệu"
         }
     }
 
@@ -34,7 +33,6 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .convert: return "arrow.left.arrow.right"
         case .clipboard: return "doc.on.clipboard"
         case .system: return "gearshape"
-        case .about: return "info.circle"
         }
     }
 }

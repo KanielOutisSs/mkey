@@ -31,6 +31,7 @@ struct MkeyApp: App {
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
         .defaultSize(width: 820, height: 560)
+        .commands { CommandGroup(replacing: .appInfo) {} }
 
         Window("Chào mừng đến với MKey", id: "welcome") {
             WelcomePage()
@@ -139,7 +140,6 @@ struct MenuContent: View {
             Divider()
 
             Button("Bảng điều khiển…") { open(.typing) }
-            Button("Giới thiệu MKey") { open(.about) }
             Button("Kiểm tra cập nhật…") { updater.checkForUpdates() }
                 .disabled(!updater.canCheckForUpdates)
 

@@ -31,7 +31,6 @@ struct SettingsRootView: View {
                     case .convert: ConvertPage()
                     case .clipboard: ClipboardPage()
                     case .system: SystemPage()
-                    case .about: AboutPage()
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
