@@ -62,6 +62,10 @@ extern NSNotificationName const MKQuickConvertDidRunNotification;
 + (void)reloadExcludedApps;
 /// Reload vSwitchKeyStatus & friends after the UI edited them.
 + (void)persistSwitchKeyStatus;
+/// Apply or clear built-in JIS-to-ANSI HID modifier mappings and keyboard source state.
++ (void)jisToAnsiSettingsChanged;
+/// Synchronously clear any HID modifier mapping applied by mkey before exit.
++ (void)cleanupJisToAnsiOnExit;
 
 /// Suspend/resume Vietnamese processing — used while MKey's own text UI (the
 /// clipboard search field) is up so typed keys arrive raw.

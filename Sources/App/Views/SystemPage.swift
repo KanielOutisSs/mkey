@@ -109,6 +109,20 @@ struct SystemPage: View {
             }
 
             Section {
+                Toggle("Chuyển bàn phím Nhật (JIS) sang chuẩn ANSI", isOn: $state.jisToAnsi)
+                Toggle("Dịch hàng phím số sang phải 1 phím (1 → `, 3 → 2/@, …)", isOn: $state.jisShiftNumberRow)
+                    .disabled(!state.jisToAnsi)
+                Toggle("Đổi phím _ → Shift phải", isOn: $state.jisRemapModifiers)
+                    .disabled(!state.jisToAnsi)
+            } header: {
+                Text("Bàn phím Nhật (JIS → ANSI)")
+            } footer: {
+                Text("Tự nhận diện bàn phím JIS nên không ảnh hưởng bàn phím rời ANSI. Đồng bộ bố cục hệ thống (Australian — chuẩn US ANSI) và phím HID để gõ @ và ký hiệu ANSI ngay cả trong ô mật khẩu (Secure Input), đồng thời tự bỏ qua gõ dấu tiếng Việt trong ô mật khẩu.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
                 HStack {
                     Text("Khôi phục toàn bộ cài đặt về mặc định.")
                         .foregroundStyle(.secondary)

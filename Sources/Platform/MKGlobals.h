@@ -50,4 +50,10 @@ extern int vPerformLayoutCompat;
 extern int vFixSpotlight;
 extern int vUseAXReplacement;
 
+// mkey addition: built-in JIS-to-ANSI keyboard conversion (auto-detects JIS
+// keyboard type per keystroke so external ANSI keyboards stay untouched).
+extern int vJisToAnsi;
+extern int vJisShiftNumberRow;
+extern int vJisRemapModifiers;
+
 #endif /* MKGlobals_h */

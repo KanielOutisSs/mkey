@@ -291,6 +291,7 @@ final class MkeyAppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func receiveWake(_ note: Notification) {
         inputHealthMonitor?.start()
+        MKBridge.jisToAnsiSettingsChanged()
     }
 
     @objc private func receiveSleep(_ note: Notification) {
@@ -321,6 +322,7 @@ final class MkeyAppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         inputHealthMonitor?.stop()
         MKBridge.stopEventTap()
+        MKBridge.cleanupJisToAnsiOnExit()
     }
 
     // MARK: Window

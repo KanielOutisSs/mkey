@@ -7,6 +7,7 @@
 //
 
 #import "MKBridge.h"
+#import "MKJisToAnsi.h"
 #import <Carbon/Carbon.h>
 #include "Engine.h"
 
@@ -43,6 +44,9 @@ int vFixChromiumBrowser = 0;
 int vPerformLayoutCompat = 0;
 int vFixSpotlight = 1;
 int vUseAXReplacement = 1;
+int vJisToAnsi = 0;
+int vJisShiftNumberRow = 0;
+int vJisRemapModifiers = 1;
 
 //implemented in MKEngineHook.mm
 extern "C" {
@@ -228,6 +232,14 @@ static void postStateChanged(void) {
 
 + (void)persistSwitchKeyStatus {
     [prefs() setInteger:vSwitchKeyStatus forKey:@"SwitchKeyStatus"];
+}
+
++ (void)jisToAnsiSettingsChanged {
+    MKJisToAnsiSyncSystemState(vJisToAnsi != 0, vJisShiftNumberRow != 0, vJisRemapModifiers != 0, false);
+}
+
++ (void)cleanupJisToAnsiOnExit {
+    MKJisToAnsiSyncSystemState(false, false, false, true);
 }
 
 + (void)setEngineSuspended:(BOOL)suspended {

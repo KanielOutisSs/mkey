@@ -12,6 +12,7 @@
 #include <libproc.h>
 #include "Engine.h"
 #import "MKBridge.h"
+#import "MKJisToAnsi.h"
 
 using namespace std;
 
@@ -69,6 +70,7 @@ extern "C" {
     NSArray* _excludedApps = @[];   //apps where MKey is fully bypassed
     bool _axCachedIsSlow = false;
     bool _axCachedIsIncluded = false;
+    bool _axCachedIsSecureField = false;
     CFAbsoluteTime _axCacheTime = 0;
     pid_t _axLoggedPid = 0;
     CFAbsoluteTime _lastKeystrokeTime = 0;
@@ -143,7 +145,30 @@ extern "C" {
         if (_axCachedFocused) { CFRelease(_axCachedFocused); _axCachedFocused = NULL; }
         _axCachedIsSlow = false;
         _axCachedIsIncluded = false;
+        _axCachedIsSecureField = false;
         _axCacheTime = 0;
+    }
+
+    bool AXElementIsSecureTextField(AXUIElementRef element) {
+        if (element == NULL)
+            return false;
+        CFTypeRef subroleRef = NULL;
+        if (AXUIElementCopyAttributeValue(element, kAXSubroleAttribute, &subroleRef) == kAXErrorSuccess && subroleRef != NULL) {
+            bool isSecure = (CFGetTypeID(subroleRef) == CFStringGetTypeID()) &&
+                            CFEqual(subroleRef, kAXSecureTextFieldSubrole);
+            CFRelease(subroleRef);
+            if (isSecure)
+                return true;
+        }
+        CFTypeRef roleRef = NULL;
+        if (AXUIElementCopyAttributeValue(element, kAXRoleAttribute, &roleRef) == kAXErrorSuccess && roleRef != NULL) {
+            bool isSecure = (CFGetTypeID(roleRef) == CFStringGetTypeID()) &&
+                            CFEqual(roleRef, kAXSecureTextFieldSubrole);
+            CFRelease(roleRef);
+            if (isSecure)
+                return true;
+        }
+        return false;
     }
 
     bool AXAppIsIncluded(NSString* bid) {
@@ -187,12 +212,15 @@ extern "C" {
             return;
         AXInvalidateFocusCache();
         _axCacheTime = now;
-        if (_axSystemWide == NULL)
+        if (_axSystemWide == NULL) {
             _axSystemWide = AXUIElementCreateSystemWide();
+            AXUIElementSetMessagingTimeout(_axSystemWide, 0.05f);
+        }
         AXUIElementRef focused = NULL;
         if (AXUIElementCopyAttributeValue(_axSystemWide, kAXFocusedUIElementAttribute, (CFTypeRef*)&focused) != kAXErrorSuccess || focused == NULL)
             return;
         _axCachedFocused = focused;
+        _axCachedIsSecureField = AXElementIsSecureTextField(focused);
         pid_t pid = 0;
         if (AXUIElementGetPid(focused, &pid) == kAXErrorSuccess) {
             NSString* bid = nil;
@@ -225,6 +253,18 @@ extern "C" {
                 _axLoggedPid = pid;
             }
         }
+    }
+
+    bool AXFocusedIsSecureField() {
+        AXRefreshFocusCache();
+        return _axCachedIsSecureField;
+    }
+
+    static inline bool MKIsFocusNavigationKey(CGKeyCode keycode) {
+        return keycode == kVK_Tab ||
+               keycode == kVK_Return ||
+               keycode == kVK_ANSI_KeypadEnter ||
+               keycode == kVK_Escape;
     }
 
     bool AXSlowPathActive() {
@@ -450,6 +490,10 @@ extern "C" {
         LOAD_DATA(vPerformLayoutCompat, vPerformLayoutCompat);
         LOAD_DATA(vFixSpotlight, vFixSpotlight);
         LOAD_DATA(vUseAXReplacement, vUseAXReplacement);
+        LOAD_DATA(vJisToAnsi, vJisToAnsi);
+        LOAD_DATA(vJisShiftNumberRow, vJisShiftNumberRow);
+        LOAD_DATA(vJisRemapModifiers, vJisRemapModifiers);
+        MKJisToAnsiSyncSystemState(vJisToAnsi != 0, vJisShiftNumberRow != 0, vJisRemapModifiers != 0, false);
         AXReloadIncludedApps();
         MKReloadExcludedApps();
 
@@ -666,6 +710,10 @@ extern "C" {
 
             CGEventSetFlags(_newEventDown, _privateFlag);
             CGEventSetFlags(_newEventUp, _privateFlag);
+            if (vJisToAnsi) {
+                MKJisToAnsiNormalizeSynthesizedEvent(_newEventDown, _newChar, _privateFlag, true);
+                MKJisToAnsiNormalizeSynthesizedEvent(_newEventUp, _newChar, _privateFlag, false);
+            }
             CGEventTapPostEvent(_proxy, _newEventDown);
             CGEventTapPostEvent(_proxy, _newEventUp);
         } else {
@@ -888,6 +936,7 @@ extern "C" {
         if (HAS_BEEP(vSwitchKeyStatus))
             NSBeep();
         [MKBridge engineDidSwitchLanguage];
+        AXInvalidateFocusCache();
         startNewSession();
     }
 
@@ -1008,6 +1057,13 @@ extern "C" {
             return event;
         }
 
+        // Convert physical JIS keystrokes to US ANSI before suspension,
+        // exclusion, hotkeys, or Vietnamese processing so Japanese MacBooks
+        // stay ANSI everywhere (external ANSI keyboards are unaffected).
+        if (vJisToAnsi && (type == kCGEventKeyDown || type == kCGEventKeyUp)) {
+            MKJisToAnsiNormalizeEvent(type, event, vJisShiftNumberRow != 0 && !MKJisToAnsiIsHidNumberRowActive());
+        }
+
         //engine suspended (e.g. while the clipboard picker's search field is up)
         //-> let every keystroke through raw so Vietnamese processing doesn't
         //mangle what is typed into MKey's own UI.
@@ -1019,10 +1075,12 @@ extern "C" {
         _keycode = (CGKeyCode)CGEventGetIntegerValueField(event, kCGKeyboardEventKeycode);
 
         CFAbsoluteTime currentKeystrokeTime = 0;
+        bool isFocusNavKey = false;
         if (type == kCGEventKeyDown) {
             currentKeystrokeTime = CFAbsoluteTimeGetCurrent();
             updateFrontMostAppForEvent(event);
-            if (OTHER_CONTROL_KEY) {
+            isFocusNavKey = MKIsFocusNavigationKey(_keycode);
+            if (OTHER_CONTROL_KEY || isFocusNavKey) {
                 AXInvalidateFocusCache();
             }
         }
@@ -1045,6 +1103,21 @@ extern "C" {
                 _keycode = _compatKeyCodeCache[originalKeyCode];
             } else {
                 _keycode = ConvertEventToKeyboadLayoutCompatKeyCode(event, _keycode);
+            }
+        }
+
+        // Quick language switch via JIS Eisu key (left of Space on JIS keyboards)
+        if (_keycode == kVK_JIS_Eisu &&
+            !(_flag & (kCGEventFlagMaskCommand | kCGEventFlagMaskControl | kCGEventFlagMaskAlternate | kCGEventFlagMaskShift))) {
+            if (type == kCGEventKeyDown) {
+                if (CGEventGetIntegerValueField(event, kCGKeyboardEventAutorepeat) == 0) {
+                    switchLanguage();
+                }
+                _lastFlag = 0;
+                _hasJustUsedHotKey = true;
+                return NULL;
+            } else if (type == kCGEventKeyUp) {
+                return NULL;
             }
         }
 
@@ -1104,6 +1177,24 @@ extern "C" {
 
         _proxy = proxy;
 
+        //handle mouse
+        if (type == kCGEventLeftMouseDown || type == kCGEventRightMouseDown || type == kCGEventLeftMouseDragged || type == kCGEventRightMouseDragged) {
+            RequestNewSession();
+            return event;
+        }
+
+        // Password fields that don't enable macOS Secure Input (e.g. web/Electron
+        // <input type="password">) still reach this tap. Bypass Vietnamese
+        // composition, auto-caps, and macros while keeping JIS-to-ANSI active.
+        if (type == kCGEventKeyDown && !(OTHER_CONTROL_KEY) && !isFocusNavKey && AXFocusedIsSecureField()) {
+            startNewSession();
+            if (IS_DOUBLE_CODE(vCodeTable)) {
+                _syncKey.clear();
+            }
+            _lastKeystrokeTime = currentKeystrokeTime;
+            return event;
+        }
+
         //If is in english mode
         if (vLanguage == 0) {
             if (vUseMacro && vUseMacroInEnglishMode && type == kCGEventKeyDown) {
@@ -1121,12 +1212,6 @@ extern "C" {
             if (type == kCGEventKeyDown) {
                 _lastKeystrokeTime = currentKeystrokeTime;
             }
-            return event;
-        }
-
-        //handle mouse
-        if (type == kCGEventLeftMouseDown || type == kCGEventRightMouseDown || type == kCGEventLeftMouseDragged || type == kCGEventRightMouseDragged) {
-            RequestNewSession();
             return event;
         }
 

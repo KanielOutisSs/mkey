@@ -139,6 +139,24 @@ final class AppState: ObservableObject {
     @Published var rememberCode: Bool { didSet { set("vRememberCode", &vRememberCode, rememberCode) } }
     @Published var sendKeyStepByStep: Bool { didSet { set("SendKeyStepByStep", &vSendKeyStepByStep, sendKeyStepByStep) } }
     @Published var performLayoutCompat: Bool { didSet { set("vPerformLayoutCompat", &vPerformLayoutCompat, performLayoutCompat) } }
+    @Published var jisToAnsi: Bool {
+        didSet {
+            set("vJisToAnsi", &vJisToAnsi, jisToAnsi)
+            if !suppressCallbacks { MKBridge.jisToAnsiSettingsChanged() }
+        }
+    }
+    @Published var jisShiftNumberRow: Bool {
+        didSet {
+            set("vJisShiftNumberRow", &vJisShiftNumberRow, jisShiftNumberRow)
+            if !suppressCallbacks { MKBridge.jisToAnsiSettingsChanged() }
+        }
+    }
+    @Published var jisRemapModifiers: Bool {
+        didSet {
+            set("vJisRemapModifiers", &vJisRemapModifiers, jisRemapModifiers)
+            if !suppressCallbacks { MKBridge.jisToAnsiSettingsChanged() }
+        }
+    }
 
     @Published var grayIcon: Bool {
         didSet { if !suppressCallbacks { defaults.set(grayIcon, forKey: "GrayIcon") } }
@@ -230,6 +248,9 @@ final class AppState: ObservableObject {
         rememberCode = defaults.integer(forKey: "vRememberCode") != 0
         sendKeyStepByStep = defaults.integer(forKey: "SendKeyStepByStep") != 0
         performLayoutCompat = defaults.integer(forKey: "vPerformLayoutCompat") != 0
+        jisToAnsi = defaults.integer(forKey: "vJisToAnsi") != 0
+        jisShiftNumberRow = defaults.integer(forKey: "vJisShiftNumberRow") != 0
+        jisRemapModifiers = defaults.integer(forKey: "vJisRemapModifiers") != 0
         grayIcon = defaults.integer(forKey: "GrayIcon") != 0
         showIconOnDock = defaults.integer(forKey: "vShowIconOnDock") != 0
         showUIOnStartup = defaults.integer(forKey: "ShowUIOnStartup") != 0
@@ -298,6 +319,9 @@ final class AppState: ObservableObject {
             "SwitchKeyStatus": Int(MKEY_DEFAULT_SWITCH_STATUS),
             "vFixSpotlight": 1,
             "vUseAXReplacement": 1,
+            "vJisToAnsi": 0,
+            "vJisShiftNumberRow": 0,
+            "vJisRemapModifiers": 1,
             "axIncludeApps": [],
             // macroCloudSyncEnabled intentionally NOT registered here: iCloud sync is
             // strictly opt-in (see CloudSyncManager.isEnabled / MacroPage) — it must not
@@ -329,7 +353,8 @@ final class AppState: ObservableObject {
                     "vAllowConsonantZFWJ", "vQuickStartConsonant", "vQuickEndConsonant",
                     "vTempOffOpenKey", "vOtherLanguage", "vFixSpotlight", "vUseAXReplacement", "axIncludeApps", "axExcludeApps", "UseMacro", "UseMacroInEnglishMode",
                     "vAutoCapsMacro", "UseSmartSwitchKey", "vRememberCode", "SendKeyStepByStep",
-                    "vPerformLayoutCompat", "GrayIcon", "vShowIconOnDock", "ShowUIOnStartup",
+                    "vPerformLayoutCompat", "vJisToAnsi", "vJisShiftNumberRow", "vJisRemapModifiers",
+                    "GrayIcon", "vShowIconOnDock", "ShowUIOnStartup",
                     "SwitchKeyStatus"]
         keys.forEach { defaults.removeObject(forKey: $0) }
 
@@ -363,6 +388,9 @@ final class AppState: ObservableObject {
         rememberCode = true
         sendKeyStepByStep = true
         performLayoutCompat = false
+        jisToAnsi = false
+        jisShiftNumberRow = false
+        jisRemapModifiers = true
         grayIcon = true
         showIconOnDock = false
         showUIOnStartup = false
@@ -377,6 +405,8 @@ final class AppState: ObservableObject {
         vQuickStartConsonant = 0; vQuickEndConsonant = 0; vTempOffOpenKey = 0
         vOtherLanguage = 1; vFixSpotlight = 1; vUseAXReplacement = 1; vUseMacro = 1; vUseMacroInEnglishMode = 0; vAutoCapsMacro = 0
         vUseSmartSwitchKey = 1; vRememberCode = 1; vSendKeyStepByStep = 1; vPerformLayoutCompat = 0
+        vJisToAnsi = 0; vJisShiftNumberRow = 0; vJisRemapModifiers = 1
+        MKBridge.jisToAnsiSettingsChanged()
         MKBridge.spellCheckingChanged()
         NSApp.setActivationPolicy(.accessory)
     }
